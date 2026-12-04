@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><g transform="translate(512 512) scale(0.62) translate(-575 -430)">
+<polyline points="230,720 390,575 510,650 720,440" fill="none" stroke="#7fe0c4" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M720 440 C720 380 722 330 735 280" fill="none" stroke="#c9f2e4" stroke-width="34" stroke-linecap="round"/>
+<path d="M733 300 C650 300 590 250 575 175 C660 170 725 215 733 300Z" fill="#c9f2e4"/>
+<path d="M738 270 C760 185 830 135 920 140 C910 230 840 285 738 270Z" fill="#7fe0c4"/>
+</g></svg>
