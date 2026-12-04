@@ -1,0 +1,206 @@
+ $('g-real').innerHTML='<div class="bars">'+ref.map(([n,r,c])=>`<div class="row" style="grid-template-columns:minmax(0,15em) minmax(0,1fr) 5em"><span style="font-size:13px">${n}</span><div class="track"><div class="fill" style="width:${lw(r)}%;background:${c}"></div></div><span class="pct num">${r>=1000?won(r):r.toFixed(1)}%</span></div>`).join('')+'</div>'+
+  `<p class="note">${req<=10?'주식시장 장기 평균 안쪽의 목표예요.':req<=20?'장기 평균보다 높고, 손꼽히는 투자자의 장기 기록에 가까운 수준이에요.':`주식시장 장기 평균의 약 ${(req/8.5).toFixed(0)}배예요. 이 정도 수익률을 오래 유지한 사례는 역사적으로 거의 없고, 노리는 과정에서 큰 손실 위험도 함께 커져요.`} 막대 길이는 로그 눈금이에요.</p>`+hs;
+ $('gfigs').innerHTML=`<div><span>목표 달성 확률</span><b class="num ${hit/N>=.5?'up':''}">${(hit/N*100).toFixed(hit/N<.01&&hit?1:0)}%</b><span>600번 중 ${hit}번</span></div><div><span>${yl} 뒤 중간 결과</span><b class="num">${won(q(.5))}원</b><span>${pc((q(.5)/now-1)*100)}</span></div><div><span>나쁜 경우 (하위 10%)</span><b class="num ${cls(q(.1)-now)}">${won(q(.1))}원</b><span>${pc((q(.1)/now-1)*100)}</span></div><div><span>도중 고점 대비 -30% 이상 하락</span><b class="num">${Math.round(dd30/N*100)}%</b><span>겪은 경로 비율</span></div><div><span>중간 시나리오로 목표에 닿으려면</span><b class="num">${need?'월 '+won(need)+'원':'추가 투자 없이 가능'}</b><span>${need?'추가 투자 필요':''}</span></div>`;
+ $('g-htitle').textContent=`600가지 결과 중 목표 도달 ${hit}번`;
+ $('gtrade').innerHTML=H.length?'<thead><tr><th>종목</th><th>지금 비중</th><th>고른 비중</th><th>지금 금액</th><th>목표 금액</th><th>필요한 매매</th></tr></thead><tbody>'+H.map(h=>{const cv=h.q*h.c,tv=W.n(h.id)*now,ds=Math.round((tv-cv)/h.c);return`<tr><td>${esc(h.n)}</td><td class="n">${(cv/now*100).toFixed(1)}%</td><td class="n">${(W.n(h.id)*100).toFixed(1)}%</td><td class="n">${won(cv)}</td><td class="n">${won(tv)}</td><td class="n">${ds>0?`<span class="up">${won(ds)}주 매수</span>`:ds<0?`<span class="dn">${won(-ds)}주 매도</span>`:'유지'}</td></tr>`}).join('')+`<tr><td>현금</td><td class="n">0.0%</td><td class="n">${(wc*100).toFixed(1)}%</td><td class="n">0</td><td class="n">${won(wc*now)}</td><td class="n">${wc?'매도 대금으로 보유':'-'}</td></tr></tbody>`:'<tbody><tr><td>포트폴리오 탭에서 종목을 먼저 추가하세요.</td></tr></tbody>';
+ drawHist()}
+function drawHist(){const s=$('ghist');if(!GR||!s.clientWidth)return;const W=s.clientWidth,H=s.clientHeight,{ends,goal,now}=GR,L=8,R=8,T=24,B=28;
+ const lo=ends[Math.floor(ends.length*.01)],hi=Math.max(ends[Math.floor(ends.length*.99)],lo*1.01),nb=W<520?18:30,bw=(hi-lo)/nb,cnt=new Array(nb).fill(0);
+ ends.forEach(v=>{if(v<lo||v>hi)return;cnt[Math.min(nb-1,Math.floor((v-lo)/bw))]++});const mc=Math.max(...cnt,1),cw=(W-L-R)/nb;
+ const X=v=>L+(W-L-R)*(v-lo)/(hi-lo);const sh=v=>v>=1e8?(v/1e8).toFixed(2)+'억':Math.round(v/1e4).toLocaleString('ko-KR')+'만';
+ let g=cnt.map((c,i)=>{const h=(H-T-B)*c/mc,ctr=lo+bw*(i+.5);return`<rect x="${L+i*cw+1}" y="${H-B-h}" width="${Math.max(1,cw-2)}" height="${h}" rx="2" fill="${ctr>=goal?'var(--up)':'var(--band)'}"/>`}).join('');
+ g+=`<text x="${L}" y="${H-8}">${sh(lo)}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${sh(hi)}</text>`;
+ if(now>lo&&now<hi)g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="${X(now)}" y="${H-8}" text-anchor="middle">지금</text>`;
+ const gx=goal>hi?W-R-2:goal<lo?L+2:X(goal);g+=`<line x1="${gx}" x2="${gx}" y1="${T-6}" y2="${H-B}" stroke="var(--up)" stroke-width="2"/><text x="${gx>W/2?gx-6:gx+6}" y="${T-8+14}" text-anchor="${gx>W/2?'end':'start'}" style="fill:var(--up)">목표 ${sh(goal)}${goal>hi?' →':''}</text>`;
+ s.innerHTML=g}
+const histRO=new ResizeObserver(drawHist);histRO.observe($('ghist'));
+const goalSoon=()=>{clearTimeout(gT);gT=setTimeout(()=>{save();runGoal()},120)};
+$('gform').oninput=()=>{const g=G();g.pct=+$('g-pct').value||0;g.mon=+$('g-mon').value;g.add=+$('g-add').value||0;goalSoon()};
+$('gw').oninput=e=>{const id=e.target.dataset.id;if(!id)return;G().w[id]=+e.target.value;const W=wts();[...S.h.map(h=>h.id),'cash'].forEach(k=>{const el=$('gwv-'+k);if(el)el.textContent=(W.n(k)*100).toFixed(0)+'%'});goalSoon()};
+$('g-cur').onclick=()=>{G().w=curW();renderGoalForm();goalSoon()};
+$('g-eq').onclick=()=>{const w={cash:0};S.h.forEach(h=>w[h.id]=10);G().w=w;renderGoalForm();goalSoon()};
+function showGoal(){renderGoalForm();runGoal();renderGoals()}
+let glSel='all',glEdit=null;
+function monthsTo(d){return Math.max(1,Math.round((Date.parse(d)-Date.parse(today()))/(864e5*30.44)))}
+function renderGoals(){if(!S.goals)S.goals=[];const now=S.h.reduce((s,h)=>s+h.q*h.c,0);
+ $('gl-chips').innerHTML=[['all','전체'],['s','단기'],['l','장기']].map(([k,n])=>`<button aria-pressed="${glSel===k}" data-k="${k}">${n} ${k==='all'?S.goals.length:S.goals.filter(g=>g.k===k).length}</button>`).join('');
+ const L=S.goals.filter(g=>glSel==='all'||g.k===glSel).sort((a,b)=>a.d.localeCompare(b.d));
+ $('gl-list').innerHTML=L.length?L.map(g=>{const m=monthsTo(g.d),pr=g.amt?Math.min(100,now/g.amt*100):0,req=needRate(now,g.amt,g.add||0,m)*100,past=Date.parse(g.d)<Date.parse(today());
+  const [ft,fc]=req<=0?['적립만으로 닿는 수준','var(--blue)']:req<=10?['주식시장 장기 평균 수준','var(--blue)']:req<=20?['장기 평균보다 높은 도전적 수준','#d58a00']:['역사적으로 드문 수준','var(--up)'];
+  return`<div class="gl"><div class="top2"><span class="nm">${esc(g.n)}<span class="gtag ${g.k}">${g.k==='s'?'단기':'장기'}</span></span><span class="num" style="color:var(--mute);font-size:14px">${past?'기한 지남':'D-'+won(Math.round((Date.parse(g.d)-Date.parse(today()))/864e5))} · ${esc(g.d)}</span></div>
+  <div class="gbar"><i style="width:${pr}%"></i></div>
+  <div class="row2"><span class="num">지금 ${won(now)}원 / 목표 ${won(g.amt)}원 (${pr.toFixed(1)}%)</span><span>매월 ${won(g.add||0)}원 추가</span></div>
+  <div class="row2" style="margin-top:4px"><span>필요한 연 수익률 <b class="num" style="color:var(--ink)">${req<=0?'0':req>=1000?won(req):req.toFixed(1)}%</b> · <span class="feas" style="color:${fc}">${ft}</span></span></div>
+  <div class="act"><button data-sim="${g.id}">시뮬레이션</button><button data-ed="${g.id}">수정</button><button data-del="${g.id}">삭제</button></div></div>`}).join(''):'<p class="note">아직 목표가 없어요. 목표 추가를 눌러 만들어 보세요.</p>'}
+$('gl-chips').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k){glSel=k;renderGoals()}};
+function glOpen(g){glEdit=g?g.id:null;$('gl-form').hidden=false;$('gl-name').value=g?g.n:'';$('gl-kind').value=g?g.k:'s';$('gl-amt').value=g?g.amt:'';$('gl-date').value=g?g.d:'';$('gl-add').value=g?g.add||0:0;$('gl-save').textContent=g?'수정 저장':'저장';$('gl-name').focus()}
+$('gl-new').onclick=()=>glOpen(null);
+$('gl-cancel').onclick=()=>{$('gl-form').hidden=true;glEdit=null};
+$('gl-date').onchange=()=>{if(!glEdit)$('gl-kind').value=monthsTo($('gl-date').value)<=12?'s':'l'};
+$('gl-form').onsubmit=e=>{e.preventDefault();const o={n:$('gl-name').value.trim(),k:$('gl-kind').value,amt:+$('gl-amt').value,d:$('gl-date').value,add:+$('gl-add').value||0};if(!o.n||!o.amt||!o.d)return;
+ const ed=glEdit&&S.goals.find(g=>g.id===glEdit);if(ed)Object.assign(ed,o);else S.goals.push({id:uid(),...o});$('gl-form').hidden=true;glEdit=null;save();renderGoals();toast('목표를 저장했어요')};
+$('gl-list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.del){const i=S.goals.findIndex(g=>g.id===d.del),it=S.goals[i];S.goals.splice(i,1);save();renderGoals();toast('목표를 지웠어요',()=>S.goals.splice(i,0,it))}
+ if(d.ed)glOpen(S.goals.find(g=>g.id===d.ed));
+ if(d.sim){const g=S.goals.find(x=>x.id===d.sim),now=S.h.reduce((s,h)=>s+h.q*h.c,0)||1,G0=G();G0.pct=Math.round((g.amt/now-1)*100);G0.mon=monthsTo(g.d);G0.add=g.add||0;save();renderGoalForm();runGoal();$('gfigs').scrollIntoView({behavior:'smooth',block:'start'});toast(`'${g.n}' 기준으로 플래너를 바꿨어요`)}};
+
+/* ---------- calm: Web Audio soundscapes + AI pick ---------- */
+const PRESETS={rain:'빗소리',waves:'파도',forest:'숲 바람',stream:'시냇물',fire:'모닥불',night:'여름밤 풀벌레',piano:'잔잔한 피아노',guitar:'어쿠스틱 기타',musicbox:'오르골',lofi:'로파이 비트',pad:'따뜻한 화음',space:'우주 앰비언트',bowl:'싱잉볼',breath:'4-7-8 호흡'};
+const CATS=[['자연',['rain','waves','forest','stream','fire','night']],['음악',['piano','guitar','musicbox','lofi','pad','space']],['명상',['bowl','breath']]];
+const LAYERS=['','rain','waves','forest','stream','fire','night'];
+const MOODS=['불안해요','조급해요','들떠요','지쳤어요','차분해요'];
+const AU={ctx:null,master:null,nb:null,ks:{},nodes:[],timers:[],preset:'piano',layer:'',on:false,t0:0,off:null};
+let clMood='불안해요';
+function aN(n){AU.nodes.push(n);return n}
+function aT(fn,ms){const t=setTimeout(fn,ms);AU.timers.push(t);return t}
+function every(fn,mn,mx){const loop=()=>{fn();aT(loop,mn+Math.random()*(mx-mn))};aT(loop,200)}
+function noise(){const s=aN(AU.ctx.createBufferSource());s.buffer=AU.nb;s.loop=true;s.start(0,Math.random()*2);return s}
+function filt(type,f,q){const b=aN(AU.ctx.createBiquadFilter());b.type=type;b.frequency.value=f;if(q)b.Q.value=q;return b}
+function gain(v){const g=aN(AU.ctx.createGain());g.gain.value=v;return g}
+function lfo(hz,depth,param){const o=aN(AU.ctx.createOscillator());o.frequency.value=hz;const g=gain(depth);o.connect(g).connect(param);o.start()}
+function chain(...n){for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1]}
+const pick=a=>a[Math.random()*a.length|0];
+const hz=m=>440*2**((m-69)/12);
+/* reverb: generated impulse response */
+function rv(out,sec=2.8,wet=.35){const c=AU.ctx,len=c.sampleRate*sec|0,b=c.createBuffer(2,len,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+ const cv=aN(c.createConvolver());cv.buffer=b;const inp=gain(1),w=gain(wet);inp.connect(out);inp.connect(cv);cv.connect(w).connect(out);return inp}
+function tone(out,f,t,{type='sine',a=.01,d=1.5,v=.05,det=0}={}){const c=AU.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;o.detune.value=det;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);o.connect(g).connect(out);o.start(t);o.stop(t+a+d+.05)}
+function burst(out,t,{f=2000,q=1,v=.1,d=.05,type='bandpass'}={}){const c=AU.ctx,s=c.createBufferSource();s.buffer=AU.nb;const bp=c.createBiquadFilter();bp.type=type;bp.frequency.value=f;bp.Q.value=q;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.003);g.gain.exponentialRampToValueAtTime(.0005,t+d);s.connect(bp).connect(g).connect(out);s.start(t,Math.random()*1.5);s.stop(t+d+.02)}
+/* Karplus-Strong plucked string, cached per pitch */
+function ksBuf(f){const k=Math.round(f*10);if(AU.ks[k])return AU.ks[k];const c=AU.ctx,sr=c.sampleRate,N=Math.max(2,Math.round(sr/f)),len=sr*3|0,b=c.createBuffer(1,len,sr),d=b.getChannelData(0);
+ for(let i=0;i<N;i++)d[i]=Math.random()*2-1;for(let i=N;i<len;i++)d[i]=.4985*(d[i-N]+d[i-N+1]);return AU.ks[k]=b}
+function pluck(out,f,t,v=.2){const c=AU.ctx,s=c.createBufferSource(),g=c.createGain();s.buffer=ksBuf(f);g.gain.value=v;s.connect(g).connect(out);s.start(t)}
+/* bar scheduler: fn(t0) schedules one bar; repeats every bar seconds */
+function bars(sec,fn){const c=AU.ctx;let t0=c.currentTime+.15,n=0;const go=()=>{fn(t0,n++);t0+=sec;aT(go,Math.max(50,(t0-c.currentTime-.25)*1000))};go()}
+const B={
+ rain(out){chain(noise(),filt('highpass',500),filt('lowpass',5200),gain(.2),out);chain(noise(),filt('lowpass',380),gain(.12),out);
+  every(()=>burst(out,AU.ctx.currentTime,{f:1800+Math.random()*3800,q:9,v:.14+Math.random()*.12,d:.1}),30,120)},
+ waves(out){const g1=gain(.2);chain(noise(),filt('lowpass',650),g1,out);lfo(.075,.17,g1.gain);const g2=gain(.1);chain(noise(),filt('lowpass',260),g2,out);lfo(.05,.08,g2.gain)},
+ forest(out){const bp=filt('bandpass',520,.6);chain(noise(),bp,gain(.22),out);lfo(.035,260,bp.frequency);chain(noise(),filt('highpass',3000),gain(.015),out);
+  every(()=>{const c=AU.ctx,n=2+Math.floor(Math.random()*3),f0=2400+Math.random()*1200;for(let k=0;k<n;k++){const t=c.currentTime+k*.16,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f0*1.25,t+.09);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.02);g.gain.exponentialRampToValueAtTime(.0008,t+.13);o.connect(g).connect(out);o.start(t);o.stop(t+.15)}},2500,7000)},
+ stream(out){chain(noise(),filt('bandpass',800,.7),gain(.16),out);const bp=filt('bandpass',2400,3);chain(noise(),bp,gain(.08),out);
+  every(()=>bp.frequency.setTargetAtTime(1400+Math.random()*2800,AU.ctx.currentTime,.05),70,180);
+  every(()=>{const c=AU.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain(),f=500+Math.random()*700;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.8,t+.06);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.025,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+.08);o.connect(g).connect(out);o.start(t);o.stop(t+.1)},120,600)},
+ fire(out){const g=gain(.22);chain(noise(),filt('lowpass',260),g,out);lfo(.3,.06,g.gain);chain(noise(),filt('bandpass',900,.5),gain(.025),out);
+  every(()=>{const t=AU.ctx.currentTime,big=Math.random()<.12;burst(out,t,{f:big?1200:2500+Math.random()*4000,q:big?1:2,v:big?.22:.04+Math.random()*.08,d:big?.09:.025})},40,320)},
+ night(out){chain(noise(),filt('lowpass',420),gain(.06),out);const c=AU.ctx;
+  [[4300,-.6,700],[4700,.5,950],[3900,.1,1300]].forEach(([f,pan,per])=>{const p=aN(c.createStereoPanner());p.pan.value=pan;p.connect(out);
+   every(()=>{const t=c.currentTime,n=3+(Math.random()*2|0);for(let k=0;k<n;k++)tone(p,f,t+k*.055,{a:.006,d:.035,v:.022})},per*.8,per*1.4)})},
+ piano(out){const c=AU.ctx,lp=filt('lowpass',3400);lp.connect(out);const r=rv(lp,3.2,.45),root=pick([60,62,65,67]),sc=[0,2,4,7,9],prog=pick([[0,9,5,7],[0,5,9,7],[0,7,9,5],[9,5,0,7]]);let idx=6;
+  const note=(m,t,v)=>{tone(r,hz(m),t,{a:.006,d:2.8,v});tone(r,hz(m)*2,t,{type:'triangle',a:.004,d:1.1,v:v*.16})};
+  bars(6.4,(t,n)=>{const b=root-12+prog[n%4];note(b,t,.045);note(b+7,t+.03,.028);note(b+12+(prog[n%4]===9?3:4),t+.06,.022)});
+  every(()=>{idx=Math.max(0,Math.min(13,idx+pick([-2,-1,-1,0,1,1,2])));const m=root+sc[idx%5]+12*Math.floor(idx/5);note(m,c.currentTime,.03+Math.random()*.02)},420,1500)},
+ guitar(out){const lp=filt('lowpass',4200);lp.connect(out);const r=rv(lp,2.2,.3);
+  const CH={C:[48,55,60,64,67],Am:[45,52,57,60,64],F:[41,48,53,57,60],G:[43,50,55,59,62],Em:[40,47,52,55,59],Dm:[50,57,62,65,69]};
+  const prog=pick([['C','G','Am','F'],['C','Am','F','G'],['Am','F','C','G'],['F','G','Em','Am'],['C','Em','F','G'],['Dm','G','C','Am']]);
+  const pat=pick([[0,2,3,4,1,3,2,4],[0,3,2,4,1,4,2,3],[0,2,4,2,1,3,4,3]]),e=pick([.34,.38,.42]);
+  bars(e*8,(t,n)=>{const ch=CH[prog[Math.floor(n/2)%4]];pat.forEach((k,i)=>pluck(r,hz(ch[k]),t+i*e+Math.random()*.012,i===0?.26:.15))})},
+ musicbox(out){const r=rv(out,3,.4),root=pick([72,74,77,79]),sc=[0,2,4,7,9,12,14,16];let ph=[],rep=0;const e=.4;
+  const bell=(m,t,v)=>{tone(r,hz(m),t,{a:.002,d:1.8,v});tone(r,hz(m)*4.02,t,{a:.002,d:.35,v:v*.25})};
+  bars(e*8,(t,n)=>{if(rep%2===0){let i=3;ph=Array.from({length:8},()=>{i=Math.max(0,Math.min(7,i+pick([-2,-1,1,1,2,0])));return Math.random()<.18?null:sc[i]})}rep++;
+   ph.forEach((s2,k)=>{if(s2!=null)bell(root+s2,t+k*e,.05)});bell(root-12+(n%2?7:0),t,.035);bell(root-12+(n%2?7:0)+12,t+4*e,.025)})},
+ lofi(out){const c=AU.ctx,lp=filt('lowpass',2400);lp.connect(out);const r=rv(lp,1.6,.22),beat=pick([.8,.85,.9]);
+  const CH=pick([[[50,53,57,60,64],[43,53,57,59,64],[48,52,55,59,62],[45,52,55,60,64]],[[45,52,55,60,64],[50,53,57,60,64],[43,50,53,59,62],[48,52,55,59,62]],[[41,52,55,57,64],[40,50,55,59,62],[45,52,55,60,64],[43,50,53,57,62]]]);
+  const kick=t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);g.gain.setValueAtTime(.32,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(lp);o.start(t);o.stop(t+.34)};
+  bars(beat*4,(t,n)=>{const ch=CH[n%4];ch.forEach((m,i)=>{tone(r,hz(m),t+i*.012,{a:.03,d:beat*3.6,v:.03});tone(r,hz(m)*2,t+i*.012,{a:.02,d:beat*1.2,v:.006})});
+   kick(t);kick(t+beat*2);if(Math.random()<.5)kick(t+beat*2.5);
+   [1,3].forEach(b=>burst(lp,t+b*beat,{f:1700,q:.8,v:.07,d:.16}));
+   for(let i=0;i<8;i++)burst(lp,t+i*beat/2+(i%2?beat*.06:0),{f:8000,type:'highpass',v:i%2?.012:.02,d:.04})});
+  chain(noise(),filt('highpass',2500),gain(.006),out);every(()=>burst(out,c.currentTime,{f:3000,q:.5,v:.02+Math.random()*.03,d:.01}),60,500)},
+ pad(out,lv=1){const c=AU.ctx,lp=filt('lowpass',1300),dl=aN(c.createDelay(1)),fb=gain(.38),wet=gain(.32);dl.delayTime.value=.37;lp.connect(out);lp.connect(dl);dl.connect(fb).connect(dl);dl.connect(wet).connect(out);
+  const CH=pick([[[130.81,196,261.63,329.63],[110,164.81,220,261.63],[87.31,174.61,220,329.63],[98,196,246.94,293.66]],[[110,164.81,220,277.18],[146.83,220,293.66,369.99],[123.47,185,246.94,293.66],[164.81,246.94,329.63,415.3]],[[146.83,220,293.66,349.23],[116.54,174.61,233.08,293.66],[130.81,196,261.63,329.63],[110,164.81,220,277.18]]]);let i=0;
+  const play=()=>{const t=c.currentTime,ch=CH[i++%CH.length];ch.forEach(f=>[-3,3].forEach(det=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;o.detune.value=det;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.022*lv,t+3);g.gain.setValueAtTime(.022*lv,t+7);g.gain.linearRampToValueAtTime(0,t+11.5);o.connect(g).connect(lp);o.start(t);o.stop(t+12)}))};
+  play();const loop=()=>{play();aT(loop,9000)};aT(loop,9000)},
+ space(out){const c=AU.ctx,lp=filt('lowpass',500,4);lp.connect(out);lfo(.02,350,lp.frequency);const root=pick([36,38,41,43]);
+  [0,7,12,19].forEach((s2,i)=>[-6,6].forEach(det=>{const o=aN(c.createOscillator());o.type='sawtooth';o.frequency.value=hz(root+s2);o.detune.value=det;o.connect(gain(.018/(i+1))).connect(lp);o.start()}));
+  const r=rv(out,5,.6),sc=[0,2,4,7,9];every(()=>{const m=root+36+sc[Math.random()*5|0]+(Math.random()<.4?12:0);tone(r,hz(m),c.currentTime,{a:1.5,d:5,v:.018})},2500,6000)},
+ bowl(out){const c=AU.ctx,r=rv(out,4,.4);chain(noise(),filt('lowpass',180),gain(.03),out);
+  const hit=()=>{const t=c.currentTime,f=pick([174.6,196,220,246.9,261.6]);[[1,1],[2.71,.45],[5.15,.2],[8.6,.08]].forEach(([m,a])=>{tone(r,f*m,t,{a:.01,d:13/m**.3,v:.05*a});tone(r,f*m*1.003,t,{a:.01,d:12/m**.3,v:.03*a})})};
+  hit();const loop=()=>{hit();aT(loop,9000+Math.random()*6000)};aT(loop,10000)},
+ breath(out){B.pad(out,.55);const c=AU.ctx;const cyc=()=>{const t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.frequency.value=196;o.type='sine';g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+4);g.gain.setValueAtTime(.05,t+11);g.gain.linearRampToValueAtTime(0,t+19);o.connect(g).connect(out);o.start(t);o.stop(t+19.2);aT(cyc,19000)};cyc()}
+};
+function stopNodes(){AU.timers.forEach(clearTimeout);AU.timers=[];AU.nodes.forEach(n=>{try{n.stop&&n.stop()}catch(e){}try{n.disconnect()}catch(e){}});AU.nodes=[]}
+function vol(){return(+$('cl-vol').value/100)**1.5}
+function play(p){try{if(!AU.ctx){const C=window.AudioContext||window.webkitAudioContext;AU.ctx=new C();AU.master=AU.ctx.createGain();AU.master.connect(AU.ctx.destination);const b=AU.ctx.createBuffer(1,AU.ctx.sampleRate*2,AU.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nb=b}
+ AU.ctx.resume();stopNodes();clearTimeout(AU.off);if(p)AU.preset=p;const t=AU.ctx.currentTime;AU.master.gain.cancelScheduledValues(t);AU.master.gain.setValueAtTime(0,t);AU.master.gain.linearRampToValueAtTime(vol(),t+2.5);
+ const bus=gain(1);bus.connect(AU.master);B[AU.preset](bus);
+ if(AU.layer&&AU.layer!==AU.preset){const lg=gain(.4);lg.connect(AU.master);B[AU.layer](lg)}
+ AU.on=true;AU.t0=performance.now();const m=+$('cl-timer').value;if(m)AU.off=setTimeout(stopAudio,m*60000);renderCalm();orbLoop()}catch(e){console.error(e);toast('이 브라우저에서는 소리를 재생할 수 없어요')}}
+function stopAudio(){if(!AU.ctx||!AU.on)return;const t=AU.ctx.currentTime;AU.master.gain.cancelScheduledValues(t);AU.master.gain.setValueAtTime(AU.master.gain.value,t);AU.master.gain.linearRampToValueAtTime(0,t+1.5);AU.on=false;clearTimeout(AU.off);setTimeout(()=>{if(!AU.on)stopNodes()},1700);renderCalm()}
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function orbLoop(){if(!AU.on){$('orb').style.transform='scale(.8)';$('orbtxt').textContent='재생을 누르고 원을 따라 숨 쉬어 보세요';return}
+ const el=(performance.now()-AU.t0)/1000;let sc,tx;
+ if(AU.preset==='breath'){const p=el%19;if(p<4){sc=.65+.45*p/4;tx=`들이쉬기 ${4-Math.floor(p)}`}else if(p<11){sc=1.1;tx=`멈추기 ${11-Math.floor(p)}`}else{sc=1.1-.45*(p-11)/8;tx=`내쉬기 ${19-Math.floor(p)}`}}
+ else{const p=el%10;if(p<4){sc=.65+.45*Math.sin(p/4*Math.PI/2);tx='들이쉬기'}else{sc=1.1-.45*Math.sin((p-4)/6*Math.PI/2);tx='내쉬기'}}
+ $('orb').style.transform=RM?'scale(.9)':`scale(${sc.toFixed(3)})`;$('orbtxt').textContent=tx;requestAnimationFrame(orbLoop)}
+function calmOpen(o){$('calm').hidden=!o;document.body.classList.toggle('calmopen',o);renderCalm();if(o)$('cl-close').focus()}
+function renderCalm(){$('cl-presets').innerHTML=CATS.map(([c,ks])=>`<div class="clcat"><span>${c}</span><div class="chips">${ks.map(k=>`<button aria-pressed="${AU.preset===k}" data-p="${k}">${PRESETS[k]}</button>`).join('')}</div></div>`).join('');
+ $('cl-layer').innerHTML=LAYERS.map(k=>`<option value="${k}"${AU.layer===k?' selected':''}>${k?PRESETS[k]:'없음'}</option>`).join('');
+ $('cl-moods').innerHTML=MOODS.map(m=>`<button aria-pressed="${clMood===m}" data-m="${m}">${m}</button>`).join('');
+ $('cl-play').textContent=AU.on?'멈추기':'재생';$('calm-pill').hidden=!AU.on||!$('calm').hidden;
+ $('cp-open').textContent=`♪ ${PRESETS[AU.preset]}${AU.layer&&AU.layer!==AU.preset?' + '+PRESETS[AU.layer]:''}`}
+$('cl-presets').onclick=e=>{const p=e.target.closest('button')?.dataset.p;if(!p)return;AU.preset=p;if(AU.on)play(p);else renderCalm()};
+$('cl-layer').onchange=e=>{AU.layer=e.target.value;if(AU.on)play();else renderCalm()};
+$('cl-shuffle').onclick=()=>{const ks=Object.keys(PRESETS).filter(k=>k!==AU.preset&&k!=='breath');AU.preset=pick(ks);const nat=CATS[0][1].includes(AU.preset);AU.layer=!nat&&Math.random()<.5?pick(LAYERS.slice(1)):'';play()};
+$('cl-moods').onclick=e=>{const m=e.target.closest('button')?.dataset.m;if(m){clMood=m;renderCalm()}};
+$('cl-play').onclick=()=>AU.on?stopAudio():play();
+$('cp-stop').onclick=stopAudio;$('cp-open').onclick=()=>calmOpen(true);$('cl-close').onclick=()=>calmOpen(false);
+document.addEventListener('click',e=>{if(e.target.closest('[data-calm]'))calmOpen($('calm').hidden)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('calm').hidden)calmOpen(false)});
+$('cl-vol').oninput=()=>{if(AU.on&&AU.ctx){const t=AU.ctx.currentTime;AU.master.gain.cancelScheduledValues(t);AU.master.gain.setTargetAtTime(vol(),t,.1)}};
+const RULE={'불안해요':['breath',10,'','불안할 땐 숨을 길게 내쉬는 것부터 시작해요. 원이 작아질 때 천천히 내쉬어 보세요.'],'조급해요':['bowl',10,'waves','싱잉볼 소리가 사라질 때까지 기다려 봐요. 급한 결정은 10분 뒤에 해도 늦지 않아요.'],'들떠요':['guitar',20,'forest','좋은 기분일수록 한 박자 쉬어 가요. 기타 소리를 들으며 마음을 가라앉혀 봐요.'],'지쳤어요':['piano',30,'rain','오늘은 화면을 잠시 덮고 빗소리 속 피아노에 기대 쉬어도 괜찮아요.'],'차분해요':['lofi',20,'','지금의 차분함을 이어 가도록 느긋한 로파이 비트를 골랐어요.']};
+function showRec(p,m,l,msg,ai){const r=$('cl-result');r.innerHTML='';const box=document.createElement('div');box.className='airesult';const h=document.createElement('b');h.textContent=`${PRESETS[p]}${l?' + '+PRESETS[l]:''} · ${m}분`;const t=document.createElement('p');t.style.margin='6px 0 10px';t.textContent=msg;const b=document.createElement('button');b.className='pri';b.textContent='이 소리 틀기';b.onclick=()=>{$('cl-timer').value=String(m);AU.layer=l;play(p);$('calm').scrollTo({top:0,behavior:'smooth'})};box.append(h,t,b);r.append(box)}
+$('cl-ask').onclick=async()=>{const btn=$('cl-ask');const rule=RULE[clMood];let sample=null;
+ if(!sample){showRec(rule[0],rule[1],rule[2],rule[3],false);return}
+ btn.disabled=true;btn.textContent='고르는 중…';const sv=MK?MK.sent.v:null,kp=MK?(MK.idx.find(i=>i.k==='kospi')||{}).pct:null;
+ const prompt=`너는 투자 기록 앱 안의 '마음 쉼' 도우미야. 투자 조언, 종목, 매수·매도, 시장 전망 이야기는 절대 하지 마.
+사용자의 기분과 오늘 시장 분위기를 참고해서 아래 사운드 중 하나, 함께 섞을 배경 자연음(없으면 빈 문자열), 재생 시간을 고르고, 두 문장 이내의 따뜻하고 차분한 메시지를 ${typeof LANG!=='undefined'&&LANG==='en'?'영어로':'한국어로'} 써.
+사운드: ${Object.entries(PRESETS).map(([k,n])=>k+'('+n+')').join(', ')}
+배경 자연음: ${LAYERS.slice(1).join(', ')} 또는 ""
+시간: 10, 20, 30 중 하나(분)
+기분: ${clMood}
+사용자가 쓴 말: ${$('cl-text').value.trim()||'(없음)'}
+오늘 시장 심리 점수(0 공포~100 탐욕): ${sv==null?'모름':Math.round(sv)+' '+sLab(sv)[0]}, 코스피 등락: ${kp==null?'모름':kp+'%'}
+JSON으로만 답해: {"preset":"...","layer":"","minutes":10,"message":"..."}`;
+ try{const r=await sample.json(prompt,{modelTier:'quick'});const p=PRESETS[r&&r.preset]?r.preset:rule[0],l=LAYERS.includes(r?.layer)&&r.layer!==p?r.layer:'',m=[10,20,30].includes(+r?.minutes)?+r.minutes:rule[1],msg=typeof r?.message==='string'&&r.message.trim()?r.message.trim().slice(0,300):rule[3];showRec(p,m,l,msg,true)}
+ catch(e){if(e&&e.code==='not_granted')btn.hidden=true;showRec(rule[0],rule[1],rule[2],e&&e.code==='rate_limited'?'잠시 뒤에 다시 추천받을 수 있어요. 우선 기본 추천을 틀어 볼게요.':rule[3],false)}
+ finally{btn.disabled=false;btn.textContent='추천받기'}};
+
+/* ---------- simulator ---------- */
+let timer=null;
+const cur=s=>s.h[s.h.length-1];
+function tick(){const M=S.sim;M.day++;M.stocks.forEach(s=>{const shock=(Math.random()-.5)*2*s.v+(Math.random()<.03?(Math.random()-.5)*s.v*6:0);s.h.push(Math.max(100,Math.round(cur(s)*(1+shock))));if(s.h.length>240)s.h.shift()});renderSim()}
+function simTotals(){const M=S.sim;let ev=0,cost=0;Object.entries(M.pos).forEach(([i,p])=>{ev+=p.q*cur(M.stocks[i]);cost+=p.q*p.a});return{ev,cost,tot:M.cash+ev}}
+function renderSim(){const M=S.sim,s=M.stocks[M.sel],t=simTotals(),r=(t.tot-10000000)/100000;
+ $('sfigs').innerHTML=`<div><span>총 자산</span><b class="num">${won(t.tot)}원</b></div><div><span>현금</span><b class="num">${won(M.cash)}원</b></div><div><span>주식 평가</span><b class="num">${won(t.ev)}원</b></div><div><span>누적 수익률 · ${M.day}일차</span><b class="num ${cls(r)}">${pc(r)}</b></div>`;
+ $('schips').innerHTML=M.stocks.map((x,i)=>`<button aria-pressed="${i===M.sel}" data-i="${i}">${esc(x.n)}</button>`).join('');
+ const p=cur(s),prev=s.h[s.h.length-2]||p,ch=(p-prev)/prev*100;
+ $('sname').textContent=s.n;$('sprice').textContent=won(p)+'원';$('schg').className='num '+cls(ch);$('schg').textContent=`${sgn(p-prev)} (${pc(ch)})`;
+ const q=Math.max(0,Math.floor(+$('s-qty').value||0));$('sest').textContent=`${q}주 × ${won(p)}원 = ${won(q*p)}원 · 최대 ${won(Math.floor(M.cash/p))}주 매수 가능`;
+ const P=Object.entries(M.pos);
+ $('spos').innerHTML=P.length?'<thead><tr><th>종목</th><th>수량</th><th>평단가</th><th>수익률</th></tr></thead><tbody>'+P.map(([i,x])=>{const c=cur(M.stocks[i]),rr=(c-x.a)/x.a*100;return`<tr><td>${esc(M.stocks[i].n)}</td><td class="n">${won(x.q)}</td><td class="n">${won(x.a)}</td><td class="n ${cls(rr)}">${pc(rr)}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td>보유 주식 없음</td></tr></tbody>';
+ $('slog').innerHTML=M.log.length?M.log.slice(0,6).map(l=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="tag ${l.s}">${l.s==='b'?'매수':'매도'}</span> ${esc(l.n)} ${won(l.q)}주 @ ${won(l.p)}원 <span style="color:var(--mute)">· ${l.d}일차</span></div>`).join(''):'<p class="note">아직 체결 내역이 없습니다.</p>';
+ drawSim()}
+function drawSim(){const svg=$('schart');if(!svg.clientWidth)return;const W=svg.clientWidth,H=svg.clientHeight,M=S.sim,s=M.stocks[M.sel],h=s.h;
+ const L=8,R=W<520?56:72,T=14,B=24,mn=Math.min(...h),mx=Math.max(...h),pad=(mx-mn)*.08||1,lo=mn-pad,hi=mx+pad;
+ const X=i=>L+(W-L-R)*i/(h.length-1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ const up=cur(s)>=h[0],col=up?'var(--up)':'var(--dn)';
+ const pts=h.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+ let g='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-R+6}" y="${Y(v)+4}">${won(v)}</text>`}
+ const pos=M.pos[M.sel];if(pos&&pos.a>lo&&pos.a<hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(pos.a)}" y2="${Y(pos.a)}" stroke="var(--acc)" stroke-dasharray="4 4"/><text x="${L+4}" y="${Y(pos.a)-6}" style="fill:var(--acc)">내 평단 ${won(pos.a)}</text>`;
+ svg.innerHTML=`<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${up?'var(--up)':'var(--dn)'}" stop-opacity=".35"/><stop offset="1" style="stop-color:${up?'var(--up)':'var(--dn)'}" stop-opacity="0"/></linearGradient></defs>${g}<polygon points="${L},${H-B} ${pts} ${X(h.length-1)},${H-B}" fill="url(#sg)"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(h.length-1)}" cy="${Y(cur(s))}" r="5" fill="${col}"/><text x="${L}" y="${H-6}">최근 ${h.length}일</text>`}
+const simRO=new ResizeObserver(drawSim);simRO.observe($('schart'));
+function trade(side){const M=S.sim,i=M.sel,s=M.stocks[i],p=cur(s),q=Math.floor(+$('s-qty').value||0);if(q<1)return toast('수량을 1주 이상 입력하세요');
+ if(side==='b'){if(q*p>M.cash)return toast('현금이 부족합니다');const o=M.pos[i]||{q:0,a:0};o.a=(o.q*o.a+q*p)/(o.q+q);o.q+=q;M.pos[i]=o;M.cash-=q*p}
+ else{const o=M.pos[i];if(!o||o.q<q)return toast('보유 수량보다 많이 팔 수 없습니다');o.q-=q;M.cash+=q*p;if(!o.q)delete M.pos[i]}
+ M.log.unshift({s:side,n:s.n,q,p,d:M.day});M.log=M.log.slice(0,50);save();renderSim();toast(`${s.n} ${q}주 ${side==='b'?'매수':'매도'} 체결`)}
+$('sbuy').onclick=()=>trade('b');$('ssell').onclick=()=>trade('s');
+$('s-qty').oninput=renderSim;
+$('schips').onclick=e=>{if(e.target.dataset.i){S.sim.sel=+e.target.dataset.i;renderSim()}};
+function setPlay(on){clearInterval(timer);timer=on?setInterval(tick,1500):null;$('splay').textContent=on?'❚❚ 시장 멈춤':'▶ 시장 열기';if(!on)save()}
+$('splay').onclick=()=>setPlay(!timer);
+let resetArm=0;$('sreset').onclick=()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();$('sreset').textContent='한 번 더 누르면 초기화';setTimeout(()=>$('sreset').textContent='처음부터 다시',3000);return}
+ const old=S.sim;setPlay(false);S.sim=newSim();save();renderSim();$('sreset').textContent='처음부터 다시';toast('모의투자를 1,000만원으로 초기화했습니다',()=>{S.sim=old})};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)save()});
+
+/* ---------- calculators ---------- */
