@@ -1,0 +1,35 @@
+const CALC_IDS=['c-init','c-mon','c-rate','c-yrs','a-q1','a-p1','a-q2','a-p2','t-buy','t-qty','t-pct','t-fee','t-tax'];
+function restoreCalc(){CALC_IDS.forEach(k=>{if(S.calc[k]!=null)$(k).value=S.calc[k]})}
+function calc(){CALC_IDS.forEach(k=>S.calc[k]=$(k).value);const v=k=>+$(k).value||0;
+ const init=v('c-init'),mon=v('c-mon'),r=v('c-rate')/100/12,yrs=Math.min(50,Math.max(1,Math.round(v('c-yrs'))));
+ let bal=init,pts=[{y:0,b:init,c:init}];for(let m=1;m<=yrs*12;m++){bal=bal*(1+r)+mon;if(m%12===0)pts.push({y:m/12,b:bal,c:init+mon*m})}
+ const last=pts[pts.length-1];$('c-out').textContent=won(last.b)+'원';$('c-detail').innerHTML=`원금 ${won(last.c)}원 · 수익 <span class="${cls(last.b-last.c)}">${sgn(last.b-last.c)}원</span>`;
+ drawCalc(pts);
+ const q1=v('a-q1'),p1=v('a-p1'),q2=v('a-q2'),p2=v('a-p2'),nq=q1+q2,na=nq?(q1*p1+q2*p2)/nq:0;
+ $('a-out').textContent=won(na)+'원';$('a-detail').textContent=nq?`총 ${won(nq)}주 · 총 투입 ${won(q1*p1+q2*p2)}원 · 평단 ${pc(p1?(na-p1)/p1*100:0)} 변화`:'';
+ const b=v('t-buy'),tq=v('t-qty'),tp=v('t-pct')/100,fee=v('t-fee')/100,tax=v('t-tax')/100;
+ const need=b*(1+fee)*(1+tp)/(1-fee-tax),prof=(need*(1-fee-tax)-b*(1+fee))*tq;
+ $('t-out').textContent=won(Math.ceil(need))+'원';$('t-detail').textContent=`단순 목표가 ${won(b*(1+tp))}원보다 ${won(need-b*(1+tp))}원 높음 · ${won(tq)}주 실수익 약 ${won(prof)}원`;save()}
+function drawCalc(pts){const svg=$('cchart');if(!svg.clientWidth)return;const W=svg.clientWidth,H=svg.clientHeight,L=8,R=W<520?60:80,T=16,B=26,mx=pts[pts.length-1].b||1,n=pts.length-1||1;
+ const X=i=>L+(W-L-R)*i/n,Y=v=>T+(H-T-B)*(1-v/mx);
+ const top=pts.map((p,i)=>`${X(i)},${Y(p.b)}`).join(' '),con=pts.map((p,i)=>`${X(i)},${Y(p.c)}`).join(' ');
+ const step=n>20?10:n>10?5:n>4?2:1;let ax='';for(let i=0;i<=n;i+=step)ax+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i?'middle':'start'}">${i?i+'년':'지금'}</text>`;
+ const lb=pts[pts.length-1];
+ svg.innerHTML=`<polygon points="${L},${H-B} ${top} ${X(n)},${H-B}" fill="var(--up)" fill-opacity=".85"/><polygon points="${L},${H-B} ${con} ${X(n)},${H-B}" fill="var(--band)"/>${ax}<text x="${X(n)+6}" y="${Y(lb.b)+12}" style="fill:var(--up)">수익</text><text x="${X(n)+6}" y="${Math.max(Y(lb.c)+12,Y(lb.b)+30)}" style="fill:var(--mute)">원금</text>`}
+const calcRO=new ResizeObserver(()=>calc());calcRO.observe($('cchart'));
+CALC_IDS.forEach(k=>$(k).addEventListener('input',calc));
+
+/* ---------- journal ---------- */
+function renderJ(){const q=$('jsearch').value.trim().toLowerCase();const J=[...S.j].sort((a,b)=>b.d.localeCompare(a.d));
+ const rev=S.j.filter(x=>x.rev).length,moods={};S.j.forEach(x=>moods[x.mood]=(moods[x.mood]||0)+1);const top=Object.entries(moods).sort((a,b)=>b[1]-a[1])[0];
+ $('jfigs').innerHTML=`<div><span>전체 기록</span><b class="num">${S.j.length}건</b></div><div><span>매수 / 매도</span><b class="num">${S.j.filter(x=>x.side==='b').length} / ${S.j.filter(x=>x.side==='s').length}</b></div><div><span>복기 완료</span><b class="num">${rev}건</b></div><div><span>가장 잦은 기분</span><b>${top?esc(top[0]):'-'}</b></div>`+jMood();
+ const F=J.filter(x=>!q||(x.n+' '+x.why+' '+x.rev).toLowerCase().includes(q));
+ $('jlist').innerHTML=F.length?F.map(x=>`<div class="entry"><div class="d num" style="color:var(--mute);font-size:14px;white-space:nowrap">${esc(x.d)}</div><div><span class="tag ${x.side}">${x.side==='b'?'매수':'매도'}</span> <b>${esc(x.n)}</b> <span class="num">${won(x.q)}주 @ ${won(x.p)}원</span> <span class="mood">· ${esc(x.mood)}${(m=>m?` · 시장 심리 ${Math.round(m)} ${sLab(m)[0]}`:'')(mkOf(x))}</span>${x.why?`<p>${esc(x.why)}</p>`:''}${x.rev?`<p style="color:var(--mute)">돌아보기: ${esc(x.rev)}</p>`:''}</div><div><button class="x" data-d="${x.id}">삭제</button></div></div>`).join(''):`<p class="note">${q?'검색 결과가 없습니다.':'첫 매매를 기록해 보세요.'}</p>`}
+$('jlist').onclick=e=>{const id=e.target.dataset.d;if(!id)return;const i=S.j.findIndex(x=>x.id===id),it=S.j[i];S.j.splice(i,1);save();renderJ();toast('기록 삭제됨',()=>S.j.splice(i,0,it))};
+$('jsearch').oninput=renderJ;
+$('jform').onsubmit=e=>{e.preventDefault();S.j.push({id:uid(),mk:MK&&$('j-date').value===today()?{s:MK.sent.v,k:(MK.idx.find(i=>i.k==='kospi')||{}).pct}:null,d:$('j-date').value,side:$('j-side').value,n:$('j-name').value.trim(),p:+$('j-price').value,q:+$('j-qty').value,mood:$('j-mood').value,why:$('j-why').value.trim(),rev:$('j-rev').value.trim()});e.target.reset();$('j-date').value=today();save();renderJ();toast('기록을 저장했습니다')};
+$('j-date').value=today();
+
+function renderAll(){renderPf();renderSim();renderJ();if(!$('calculator').hidden)calc();runScen();if(!$('goal').hidden)showGoal()}
+var LANG=(()=>{try{return localStorage.getItem('note_lang')||'ko'}catch(e){return'ko'}})();
+/* ---------- language (Korean / English) ---------- */
